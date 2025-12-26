@@ -16,6 +16,58 @@ import {
   getAllDomains
 } from '@/lib/generator';
 
+// 动态导入国旗库
+const loadFlagIcon = async (countryCode: string) => {
+  try {
+    const flags = await import('country-flag-icons/react/3x2');
+    const FlagComponent = flags[countryCode as keyof typeof flags];
+    if (FlagComponent && typeof FlagComponent === 'function') {
+      return FlagComponent;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+};
+
+const CountryFlag = memo(({ countryCode, className = "w-8 h-6" }: { countryCode: string; className?: string }) => {
+  const [FlagComponent, setFlagComponent] = useState<React.ComponentType<any> | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    setIsLoading(true);
+    loadFlagIcon(countryCode)
+      .then((component) => {
+        if (component) {
+          setFlagComponent(() => component);
+        } else {
+          setFlagComponent(null);
+        }
+      })
+      .catch(() => {
+        setFlagComponent(null);
+      })
+      .finally(() => {
+        setIsLoading(false);
+      });
+  }, [countryCode]);
+
+  if (isLoading || !FlagComponent) {
+    return (
+      <div className={`${className} bg-gradient-to-br from-[#007AFF] to-[#0055b3] rounded flex items-center justify-center`}>
+        <Icon name="globe" className="w-4 h-4 text-white" />
+      </div>
+    );
+  }
+
+  return (
+    <div className={`${className} rounded overflow-hidden shadow-md border border-white/20`}>
+      <FlagComponent className="w-full h-full object-cover" title={countryCode} />
+    </div>
+  );
+});
+CountryFlag.displayName = 'CountryFlag';
+
 // --- 类型定义 ---
 interface UserInfo {
   firstName: string;
@@ -168,19 +220,32 @@ const ListItem = memo(({ label, isSelected, onClick, icon }: {
 ListItem.displayName = 'ListItem';
 
 // --- 国家和域名列表 ---
-const CountryList = memo(({ countries, selectedCode, onSelect }: { 
-  countries: CountryConfig[]; 
-  selectedCode: string; 
+const CountryList = memo(({ countries, selectedCode, onSelect }: {
+  countries: CountryConfig[];
+  selectedCode: string;
   onSelect: (c: CountryConfig) => void;
 }) => (
   <div className="p-4 space-y-2">
     {countries.map((country) => (
-      <ListItem 
-        key={country.code} 
-        label={country.name} 
-        isSelected={selectedCode === country.code} 
-        onClick={() => onSelect(country)} 
-      />
+      <button
+        key={country.code}
+        onClick={() => onSelect(country)}
+        className={`w-full flex items-center justify-between p-4 rounded-[16px] transition-all duration-200 active:scale-[0.98] touch-manipulation border ${
+          selectedCode === country.code
+            ? 'bg-white/10 border-white/20 shadow-lg'
+            : 'bg-black/30 border-white/10 active:bg-white/15'
+        }`}
+      >
+        <div className="flex items-center gap-3 flex-1 min-w-0">
+          <CountryFlag countryCode={country.code} className="w-10 h-7 shrink-0" />
+          <span className="text-white font-semibold text-[16px] tracking-tight truncate">
+            {country.name}
+          </span>
+        </div>
+        {selectedCode === country.code && (
+          <Icon name="check" className="w-5 h-5 text-[#34C759] shrink-0 ml-2" />
+        )}
+      </button>
     ))}
   </div>
 ));
@@ -575,6 +640,7 @@ export default function GlassStylePage() {
                       选择地区
                     </span>
                     <div className="flex items-center gap-2">
+                      <CountryFlag countryCode={selectedCountry.code} className="w-7 h-5" />
                       <span className="text-[16px] text-white/90 tracking-tight drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)]">
                         {selectedCountry.name}
                       </span>
